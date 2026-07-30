@@ -9,71 +9,101 @@ Size_of_SEGA_sound =		$6174
 Size_of_Snd_driver_guess =	$F64 ; approximate post-compressed size of the Z80 sound driver
 
 ; ---------------------------------------------------------------------------
-; Object Status Table offsets (for everything between Object_RAM and Primary_Collision)
+; Object Status Table offsets
 ; ---------------------------------------------------------------------------
+
 ; universally followed object conventions:
-id =			  0 ; object ID (if you change this, change insn1op and insn2op in s2.macrosetup.asm, if you still use them)
-render_flags =		  1 ; bitfield ; bit 7 = onscreen flag, bit 0 = x mirror, bit 1 = y mirror, bit 2 = coordinate system, bit 6 = render subobjects
-art_tile =		  2 ; and 3 ; start of sprite's art
-mappings =		  4 ; and 5 and 6 and 7
-x_pos =			  8 ; and 9 ... some objects use $A and $B as well when extra precision is required (see ObjectMove) ... for screen-space objects this is called x_pixel instead
-x_sub =			 $A ; and $B
-y_pos =			 $C ; and $D ... some objects use $E and $F as well when extra precision is required ... screen-space objects use y_pixel instead
-y_sub =			 $E ; and $F
-priority =		$18 ; 0 = front
-width_pixels =		$19
-mapping_frame =		$1A
+code =			  0 ; longword
+id = code
+render_flags =		  4 ; bitfield ; refer to SCHG for details
+height_pixels =		  6 ; byte
+width_pixels =		  7 ; byte
+priority =		  8 ; word ; in units of $80
+art_tile =		 $A ; word ; PCCVH AAAAAAAAAAA ; P = priority, CC = palette line, V = y-flip; H = x-flip, A = starting cell index of art
+mappings =		 $C ; long
+x_pos =			$10 ; word, or long when extra precision is required
+y_pos =			$14 ; word, or long when extra precision is required
+mapping_frame =		$22 ; byte
 ; ---------------------------------------------------------------------------
 ; conventions followed by most objects:
-x_vel =			$10 ; and $11 ; horizontal velocity
-y_vel =			$12 ; and $13 ; vertical velocity
-y_radius =		$16 ; collision height / 2
-x_radius =		$17 ; collision width / 2
-anim_frame =		$1B
-anim =			$1C
-prev_anim =		$1D
-anim_frame_duration =	$1E
-status =		$22 ; note: exact meaning depends on the object... for Sonic/Tails: bit 0: left-facing. bit 1: in-air. bit 2: spinning. bit 3: on-object. bit 4: roll-jumping. bit 5: pushing. bit 6: underwater.
-routine =		$24
-routine_secondary =	$25
-angle =			$26 ; angle about the z axis (360 degrees = 256)
+routine =		  5 ; byte
+x_vel =			$18 ; word
+y_vel =			$1A ; word
+x_sub =         $12
+y_sub =         $16
+y_radius =		$1E ; byte ; collision height / 2
+x_radius =		$1F ; byte ; collision width / 2
+anim =			$20 ; byte
+prev_anim =		$21 ; byte ; when this isn't equal to anim the animation restarts
+anim_frame =		$23 ; byte
+anim_frame_timer =	$24 ; byte
+anim_frame_duration = anim_frame_timer
+angle =			$26 ; byte ; angle about axis into plane of the screen (00 = vertical, 360 degrees = 256)
+status =		$2A ; bitfield ; refer to SCHG for details
 ; ---------------------------------------------------------------------------
-; conventions followed by many objects but NOT Sonic/Tails:
-collision_flags =	$20
-collision_property =	$21
-respawn_index =		$23
-subtype =		$28
+; conventions followed by many objects but not Sonic/Tails/Knuckles:
+x_pixel =		x_pos ; word ; x-coordinate for objects using screen positioning
+y_pixel =		y_pos ; word ; y-coordinate for objects using screen positioning
+collision_flags =	$28 ; byte ; TT SSSSSS ; TT = collision type, SSSSSS = size
+collision_property =	$29 ; byte ; usage varies, bosses use it as a hit counter
+shield_reaction =	$2B ; byte ; bit 3 = bounces off shield, bit 4 = negated by fire shield, bit 5 = negated by lightning shield, bit 6 = negated by bubble shield
+subtype =		$2C ; byte
+ros_bit =		$3B ; byte ; the bit to be cleared when an object is destroyed if the ROS flag is set
+ros_addr =		$3C ; word ; the RAM address whose bit to clear when an object is destroyed if the ROS flag is set
+routine_secondary =	$3C ; byte ; used by monitors for this purpose at least
+vram_art =		$40 ; word ; address of art in VRAM (same as art_tile * $20)
+parent =		$42 ; word ; address of the object that owns or spawned this one, if applicable
+child_dx = 		$42 ; byte ; X offset of child relative to parent
+child_dy = 		$43 ; byte ; Y offset of child relative to parent
+parent3 = 		$46 ; word ; parent of child objects
+parent2 =		$48 ; word ; several objects use this instead
+respawn_addr =		$48 ; word ; the address of this object's entry in the respawn table
+respawn_index =  respawn_addr
 ; ---------------------------------------------------------------------------
-; conventions specific to Sonic/Tails (Obj01, Obj02, and ObjDB):
-; note: $1F, $20, and $21 are unused and available (however, $1F is cleared by loc_A53A and ObjB2_Landed_on_plane)
-inertia =		$14 ; and $15 ; directionless representation of speed... not updated in the air
-flip_angle =		$27 ; angle about the x axis (360 degrees = 256) (twist/tumble)
-air_left =		$28
-flip_turned =		$29 ; 0 for normal, 1 to invert flipping (it's a 180 degree rotation about the axis of Sonic's spine, so he stays in the same position but looks turned around)
-obj_control =		$2A ; 0 for normal, 1 for hanging or for resting on a flipper, $81 for going through CNZ/OOZ/MTZ tubes or stopped in CNZ cages or stoppers or flying if Tails
-status_secondary =	$2B
-flips_remaining =	$2C ; number of flip revolutions remaining
-flip_speed =		$2D ; number of flip revolutions per frame / 256
-move_lock =		$2E ; and $2F ; horizontal control lock, counts down to 0
-invulnerable_time =	$30 ; and $31 ; time remaining until you stop blinking
-invincibility_time =	$32 ; and $33 ; remaining
-speedshoes_time =	$34 ; and $35 ; remaining
-next_tilt =		$36 ; angle on ground in front of sprite
-tilt =			$37 ; angle on ground
-stick_to_convex =	$38 ; 0 for normal, 1 to make Sonic stick to convex surfaces like the rotating discs in Sonic 1 and 3 (unused in Sonic 2 but fully functional)
-spindash_flag =		$39 ; 0 for normal, 1 for charging a spindash or forced rolling
-pinball_mode =		spindash_flag
-spindash_counter =	$3A ; and $3B
-restart_countdown =	spindash_counter; and 1+spindash_counter
-jumping =		$3C
-interact =		$3D ; RAM address of the last object Sonic stood on, minus $FFFFB000 and divided by $40
-top_solid_bit = 	$3E ; the bit to check for top solidity (either $C or $E)
-lrb_solid_bit =		$3F ; the bit to check for left/right/bottom solidity (either $D or $F)
+; conventions specific to Sonic/Tails/Knuckles:
+ground_vel =		$1C ; word ; overall velocity along ground, not updated when in the air
+inertia = ground_vel
+double_jump_property =	$25 ; byte ; remaining frames of flight / 2 for Tails, gliding-related for Knuckles
+flip_angle =		$27 ; byte ; angle about horizontal axis (360 degrees = 256)
+status_secondary =	$2B ; byte ; see SCHG for details
+air_left =		$2C ; byte
+flip_type =		$2D ; byte ; bit 7 set means flipping is inverted, lower bits control flipping type
+flip_turned = flip_type
+object_control =	$2E ; byte ; bit 0 set means character can jump out, bit 7 set means he can't
+obj_control = object_control
+double_jump_flag =	$2F ; byte ; meaning depends on current character, see SCHG for details
+flips_remaining =	$30 ; byte
+flip_speed =		$31 ; byte
+move_lock =		$32 ; word ; horizontal control lock, counts down to 0
+invulnerability_timer =	$34 ; byte ; decremented every frame
+invulnerable_time = invulnerability_timer
+invincibility_timer =	$35 ; byte ; decremented every 8 frames
+invincibility_time = invincibility_timer
+speed_shoes_timer =	$36 ; byte ; decremented every 8 frames
+speedshoes_time = speed_shoes_timer
+status_tertiary =	$37 ; byte ; see SCHG for details
+character_id =		$38 ; byte ; 0 for Sonic, 1 for Tails, 2 for Knuckles
+scroll_delay_counter =	$39 ; byte ; incremented each frame the character is looking up/down, camera starts scrolling when this reaches 120
+next_tilt =		$3A ; byte ; angle on ground in front of character
+tilt =			$3B ; byte ; angle on ground
+stick_to_convex =	$3C ; byte ; used to make character stick to convex surfaces such as the rotating discs in CNZ
+spin_dash_flag =	$3D ; byte ; bit 1 indicates spin dash, bit 7 indicates forced roll
+spindash_flag = spin_dash_flag
+pinball_mode = spin_dash_flag
+spin_dash_counter =	$3E ; word
+spindash_counter = spin_dash_counter
+restart_countdown = spindash_counter
+jumping =		$40 ; byte
+interact =		$42 ; word ; RAM address of the last object the character stood on
+default_y_radius =	$44 ; byte ; default value of y_radius
+default_x_radius =	$45 ; byte ; default value of x_radius
+top_solid_bit =		$46 ; byte ; the bit to check for top solidity (either $C or $E)
+lrb_solid_bit =		$47 ; byte ; the bit to check for left/right/bottom solidity (either $D or $F)
 ; ---------------------------------------------------------------------------
 ; conventions followed by several objects but NOT Sonic/Tails:
-y_pixel =		2+x_pos ; and 3+x_pos ; y coordinate for objects using screen-space coordinate system
-x_pixel =		x_pos ; and 1+x_pos ; x coordinate for objects using screen-space coordinate system
-parent =		objoff_3E ; and $3F ; address of object that owns or spawned this one, if applicable
+;y_pixel =		2+x_pos ; and 3+x_pos ; y coordinate for objects using screen-space coordinate system
+;x_pixel =		x_pos ; and 1+x_pos ; x coordinate for objects using screen-space coordinate system
+;parent =		objoff_3E ; and $3F ; address of object that owns or spawned this one, if applicable
 ; TODO: $2C is often parent instead (see LoadChildObject); consider defining parent2 = $2C and changing some objoff_2Cs to that
 ; ---------------------------------------------------------------------------
 ; conventions followed by some/most bosses:
